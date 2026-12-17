@@ -169,8 +169,9 @@ public class V2Mapper : BaseParamMapper
     
     private void HandleEyeDilation(ref UnifiedEyeData eyeData)
     {
-        eyeData.Left.PupilDiameter_MM = _parameterValues["PupilDilation"];
-        eyeData.Right.PupilDiameter_MM = _parameterValues["PupilDilation"];
+        var diameter = DilationToMm(_parameterValues["PupilDilation"]);
+        eyeData.Left.PupilDiameter_MM = diameter;
+        eyeData.Right.PupilDiameter_MM = diameter;
     }
     
     private void HandleEyeOpenness(ref UnifiedEyeData eyeData, ref UnifiedExpressionShape[] eyeShapes,
@@ -180,47 +181,61 @@ public class V2Mapper : BaseParamMapper
         {
             var eyeOpenness = (float)_leftOneEuroFilter.Filter(_parameterValues["EyeLid"], 1);
 
-            HandleSingleEyeOpenness(ref eyeData.Left, eyeOpenness, _config);
-            HandleSingleEyeOpenness(ref eyeData.Right, eyeOpenness, _config);
+            HandleSingleEyeOpenness(ref eyeData.Left, ref eyeShapes, UnifiedExpressions.EyeWideLeft, eyeOpenness, _config);
+            HandleSingleEyeOpenness(ref eyeData.Right, ref eyeShapes, UnifiedExpressions.EyeWideRight, eyeOpenness, _config);
             return;
         }
 
         HandleSingleEyeOpenness(
             ref eyeData.Left,
+            ref eyeShapes,
+            UnifiedExpressions.EyeWideLeft,
             (float)_leftOneEuroFilter.Filter(_parameterValues["EyeLidLeft"], 1),
             _config);
         HandleSingleEyeOpenness(
             ref eyeData.Right,
+            ref eyeShapes,
+            UnifiedExpressions.EyeWideRight,
             (float)_rightOneEuroFilter.Filter(_parameterValues["EyeLidRight"], 1),
             _config);
     }
 
     private void HandleSingleEyeOpenness(
         ref UnifiedSingleEyeData eyeData,
-        float baseOpenness,
+        ref UnifiedExpressionShape[] eyeShapes,
+        UnifiedExpressions widenParam,
+        float baseLid,
         Config config
     )
     {
-        eyeData.Openness = baseOpenness;
-        if (_config.ShouldEmulateEyeWiden && baseOpenness >= config.WidenThresholdV2[0])
+        var (openness, wide) = LidToUnified(baseLid);
+
+        // Optional extra widen on top of the natural one, as a shape so it shows
+        // up in EyeWide / v2/EyeLid instead of pushing Openness past 1.
+        if (_config.ShouldEmulateEyeWiden && baseLid >= config.WidenThresholdV2[0])
         {
-            var opennessValue = Utils.MathUtils.SmoothStep(
+            var emulated = Utils.MathUtils.SmoothStep(
                 config.WidenThresholdV2[0],
                 config.WidenThresholdV2[1],
-                baseOpenness
+                baseLid
             ) * config.OutputMultiplier;
-            eyeData.Openness = baseOpenness + opennessValue;
+            wide = Math.Clamp(Math.Max(wide, emulated), 0f, 1f);
         }
 
-        if (_config.ShouldEmulateEyeSquint && baseOpenness <= config.SqueezeThresholdV2[0])
+        if (_config.ShouldEmulateEyeSquint && baseLid <= config.SqueezeThresholdV2[0])
         {
-            var opennessValue = Utils.MathUtils.SmoothStep(
+            var squeeze = Utils.MathUtils.SmoothStep(
                 config.SqueezeThresholdV2[0],
                 config.SqueezeThresholdV2[1],
-                baseOpenness
+                baseLid
             ) * config.OutputMultiplier;
-            eyeData.Openness = baseOpenness - opennessValue;
+            openness = Math.Max(openness - squeeze, 0f);
+            wide = 0f;
         }
+
+        eyeData.Openness = openness;
+        // Set every frame: VRCFT keeps the last weight otherwise.
+        eyeShapes[(int)widenParam].Weight = wide;
     }
 
     private void EmulateEyebrows(ref UnifiedExpressionShape[] eyeShapes, bool isSingleEyeMode = false)

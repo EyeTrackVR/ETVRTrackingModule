@@ -52,8 +52,9 @@ public class V1Mapper : BaseParamMapper
 
     private void HandleEyeDilation(ref UnifiedEyeData eyeData)
     {
-        eyeData.Left.PupilDiameter_MM = _parameterValues["EyesDilation"];
-        eyeData.Right.PupilDiameter_MM = _parameterValues["EyesDilation"];
+        var diameter = DilationToMm(_parameterValues["EyesDilation"]);
+        eyeData.Left.PupilDiameter_MM = diameter;
+        eyeData.Right.PupilDiameter_MM = diameter;
     }
     
     private void HandleEyeOpenness(ref UnifiedEyeData eyeData, ref UnifiedExpressionShape[] eyeShapes)
@@ -83,22 +84,20 @@ public class V1Mapper : BaseParamMapper
         Config config
     )
     {
-        eye.Openness = baseEyeOpenness;
+        // baseEyeOpenness is ETVR's lid value (0.75 = normally open), not UE openness.
+        var (openness, wide) = LidToUnified(baseEyeOpenness);
+        eye.Openness = openness;
         if (_config.ShouldEmulateEyeWiden && baseEyeOpenness >= config.WidenThresholdV1[0])
         {
-            eye.Openness = 0.8f;
             var widenValue = Utils.MathUtils.SmoothStep(
                 config.WidenThresholdV1[0],
                 config.WidenThresholdV1[1],
                 baseEyeOpenness
             ) * config.OutputMultiplier;
-            eyeShapes[(int)widenParam].Weight = widenValue;
+            wide = Math.Clamp(Math.Max(wide, widenValue), 0f, 1f);
         }
-        // we gotta reset it manually, otherwise VRCFT will just persist it, leading to wonky behaviour
-        else
-        {
-            eyeShapes[(int)widenParam].Weight = 0;
-        }
+        // Set every frame, otherwise VRCFT will just persist it, leading to wonky behaviour
+        eyeShapes[(int)widenParam].Weight = wide;
 
         if (_config.ShouldEmulateEyeSquint && baseEyeOpenness <= config.SqueezeThresholdV1[0])
         {

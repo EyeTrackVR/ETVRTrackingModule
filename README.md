@@ -35,9 +35,12 @@ Don't forget to replace the `{your_user}` part with your pc's name.
 
 ### App setup
 
-You'll need to change the `Port` in `Settings` from `9000` to `8889`.
+In EyeTrackVR, open `Settings` and pick `VRCFaceTracking` as the OSC output. That's all, the default port (`8889`) already matches the module. 
+If both apps are running, EyeTrackVR will also offer to switch for you. 
 
-Settings will save automatically, but for them to take effect, you'll need to restart the app.
+On older EyeTrackVR versions without that option, change the OSC `Port` from `9000` to `8889` instead and restart the app. 
+
+This module only handles the eyes and eyebrows. For the mouth, install your face tracker's own module (for example Project Babble) next to it. 
 
 ## What's supported right now / roadmap 
 
@@ -53,6 +56,7 @@ For V1 params sent out by ETVR with their defaults :
         { "LeftEyeX", 0f },
         { "RightEyeX", 0f },
         { "EyesY", 0f },
+        { "EyesDilation", 0f },
 
 For v2 params sent out by ETVR with their default values:
 
@@ -66,6 +70,21 @@ For v2 params sent out by ETVR with their default values:
         { "EyeRightY", 0f },
         { "EyeLidLeft", 1f },
         { "EyeLidRight", 1f },
+
+        { "PupilDilation", 0f },
+
+        { "BrowExpression", 0.5f },
+        { "BrowExpressionLeft", 0.5f },
+        { "BrowExpressionRight", 0.5f },
+
+        { "EyeSquint", 0f },
+        { "EyeSquintLeft", 0f },
+        { "EyeSquintRight", 0f },
+        { "CheekSquintLeft", 0f },
+        { "CheekSquintRight", 0f },
+
+Eyelids use ETVR's scale: `0` closed, `0.75` normally open, above that the eyes widen. 
+Eyebrows: `0.5` is neutral, lower frowns, higher raises.
 
 Additionally to those params:
 

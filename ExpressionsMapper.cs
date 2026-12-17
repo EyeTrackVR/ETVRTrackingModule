@@ -37,7 +37,9 @@ namespace ETVRTrackingModule
 
             if (IsV2Param(msg))
             {
-                _currentMapper = _v2Mapper;
+                // ETVR sends eyebrows as v2 params in its v1 mode too, they must not switch the eyes over
+                if (!msg.address.Contains("/BrowExpression"))
+                    _currentMapper = _v2Mapper;
                 _v2Mapper.HandleOSCMessage(msg);
                 return;
             }
